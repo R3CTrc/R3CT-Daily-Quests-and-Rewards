@@ -28,6 +28,7 @@ import org.lwjgl.sdl.SDLMouse;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class RewardScreen extends Screen {
     private final PlayerData data;
@@ -46,6 +47,12 @@ public class RewardScreen extends Screen {
         super(Component.translatable("r3ct_daily.rewards.title"));
         this.data = data;
         this.payload = payload;
+    }
+
+    private UUID getPlayerUuid() {
+        return (this.minecraft != null && this.minecraft.player != null)
+                ? this.minecraft.player.getUUID()
+                : new UUID(0L, 0L);
     }
 
     private String getCurrentQuestDateString() {
@@ -217,22 +224,18 @@ public class RewardScreen extends Screen {
 
         int[] thresholds = {7, 14, 21};
         String rewLabel = Component.translatable("r3ct_daily.quests.tooltip.reward").getString();
-
-        DailyServerConfig.MilestoneReward[] milestoneRewards = {
-                DailyServerConfig.bonuses.bonus_7,
-                DailyServerConfig.bonuses.bonus_14,
-                DailyServerConfig.bonuses.bonus_21
-        };
+        UUID playerUuid = getPlayerUuid();
 
         String[] titles = new String[3];
         String[] rewards = new String[3];
 
         for (int i = 0; i < 3; i++) {
-            String rewardColor = milestoneRewards[i].getFormattedColor();
+            DailyServerConfig.ResolvedMilestone rm = QuestManager.resolveBonusMilestone(playerUuid, activeCycle, thresholds[i]);
+            String rewardColor = rm.getFormattedColor();
 
             titles[i] = rewardColor + "§l" + Component.translatable("r3ct_daily.rewards.tooltip.bonus.title", thresholds[i]).getString();
-            ItemStack stack = QuestManager.getMilestoneRewardStack(milestoneRewards[i]);
-            rewards[i] = "§f" + rewLabel + " " + rewardColor + milestoneRewards[i].amount + "x " + stack.getHoverName().getString();
+            ItemStack stack = QuestManager.getMilestoneDisplayStack(rm);
+            rewards[i] = "§f" + rewLabel + " " + rewardColor + rm.amount() + "x " + stack.getHoverName().getString();
         }
 
         for (int i = 0; i < 3; i++) {
@@ -381,19 +384,17 @@ public class RewardScreen extends Screen {
 
     private void renderBonusMilestones(GuiGraphicsExtractor g, int x, int y, int barWidth, int mouseX, int mouseY) {
         int[] thresholds = {7, 14, 21};
-        DailyServerConfig.MilestoneReward[] milestoneRewards = {
-                DailyServerConfig.bonuses.bonus_7,
-                DailyServerConfig.bonuses.bonus_14,
-                DailyServerConfig.bonuses.bonus_21
-        };
+        UUID playerUuid = getPlayerUuid();
+        int cycle = RewardManager.getActiveBonusCycle(data);
 
+        DailyServerConfig.ResolvedMilestone[] resolved = new DailyServerConfig.ResolvedMilestone[3];
         ItemStack[] icons = new ItemStack[3];
         for (int i = 0; i < 3; i++) {
-            icons[i] = QuestManager.getMilestoneRewardStack(milestoneRewards[i]);
+            resolved[i] = QuestManager.resolveBonusMilestone(playerUuid, cycle, thresholds[i]);
+            icons[i] = QuestManager.getMilestoneDisplayStack(resolved[i]);
         }
 
         long time = System.currentTimeMillis();
-        int cycle = RewardManager.getActiveBonusCycle(data);
 
         for (int i = 0; i < 3; i++) {
             int threshold = thresholds[i];
@@ -422,7 +423,7 @@ public class RewardScreen extends Screen {
                 g.fill(boxLeft, startY - 3, boxRight, startY + 19, 0x22000000);
             }
 
-            drawStackedItemPile(g, icons[i], mX, startY, milestoneRewards[i].amount);
+            drawStackedItemPile(g, icons[i], mX, startY, resolved[i].amount());
 
             if (claimed) {
                 g.pose().pushMatrix();
@@ -545,18 +546,16 @@ public class RewardScreen extends Screen {
         tooltip.add(ClientTooltipComponent.create(Component.literal("§d§l" + Component.translatable("r3ct_daily.rewards.tooltip.bonus_main.title").getString()).getVisualOrderText()));
         tooltip.add(ClientTooltipComponent.create(Component.literal("§8----------------").getVisualOrderText()));
 
-        DailyServerConfig.MilestoneReward[] milestoneRewards = {
-                DailyServerConfig.bonuses.bonus_7,
-                DailyServerConfig.bonuses.bonus_14,
-                DailyServerConfig.bonuses.bonus_21
-        };
         int[] thresholds = {7, 14, 21};
+        UUID playerUuid = getPlayerUuid();
+        int cycle = RewardManager.getActiveBonusCycle(data);
 
         for (int i = 0; i < 3; i++) {
-            ItemStack stack = QuestManager.getMilestoneRewardStack(milestoneRewards[i]);
-            String label = milestoneRewards[i].amount + "x " + stack.getHoverName().getString();
+            DailyServerConfig.ResolvedMilestone rm = QuestManager.resolveBonusMilestone(playerUuid, cycle, thresholds[i]);
+            ItemStack stack = QuestManager.getMilestoneDisplayStack(rm);
+            String label = rm.amount() + "x " + stack.getHoverName().getString();
             tooltip.add(ClientTooltipComponent.create(
-                    getBonusLine(absoluteCollected, thresholds[i], label, milestoneRewards[i].getFormattedColor()).getVisualOrderText()
+                    getBonusLine(absoluteCollected, thresholds[i], label, rm.getFormattedColor()).getVisualOrderText()
             ));
         }
 

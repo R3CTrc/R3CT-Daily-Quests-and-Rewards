@@ -310,6 +310,8 @@ public class RewardManager {
     }
 
     public static void claimBonusReward(ServerPlayer player, int bonusDay) {
+        if (bonusDay != 7 && bonusDay != 14 && bonusDay != 21) return;
+
         MinecraftServer server = player.level().getServer();
         if (server == null) return;
         PlayerData data = ModState.getPlayerData(server, player.getUUID());
@@ -331,37 +333,32 @@ public class RewardManager {
                 1.0F, 1.0F, player.getRandom().nextLong()
         ));
 
-        DailyServerConfig.MilestoneReward mr = null;
         if (bonusDay == 7) {
             QuestManager.grantAdvancement(player, "r3ct_daily:rewards/week_bonus");
-            mr = DailyServerConfig.bonuses.bonus_7;
-        } else if (bonusDay == 14) {
-            mr = DailyServerConfig.bonuses.bonus_14;
         } else if (bonusDay == 21) {
             QuestManager.grantAdvancement(player, "r3ct_daily:rewards/cycle_end");
-            mr = DailyServerConfig.bonuses.bonus_21;
         }
 
-        if (mr != null) {
-            ItemStack stack = QuestManager.getMilestoneRewardStack(mr);
-            String colorStr = mr.getFormattedColor();
-            ChatFormatting format = ChatFormatting.getByCode(colorStr.charAt(colorStr.length() - 1));
-            if (format == null) format = ChatFormatting.WHITE;
-            Component bonusDayComp = Component.literal(String.valueOf(bonusDay)).withStyle(ChatFormatting.LIGHT_PURPLE);
+        DailyServerConfig.ResolvedMilestone rm = QuestManager.resolveBonusMilestone(player.getUUID(), activeCycle, bonusDay);
+        ItemStack stack = QuestManager.createMilestoneRewardStack(rm, server);
 
-            player.sendSystemMessage(Component.empty().append(getPrefix()).append(
-                    Component.translatable("r3ct_daily.message.bonus.claimed_base", bonusDayComp).withStyle(ChatFormatting.GREEN)
-            ));
+        String colorStr = rm.getFormattedColor();
+        ChatFormatting format = ChatFormatting.getByCode(colorStr.charAt(colorStr.length() - 1));
+        if (format == null) format = ChatFormatting.WHITE;
+        Component bonusDayComp = Component.literal(String.valueOf(bonusDay)).withStyle(ChatFormatting.LIGHT_PURPLE);
 
-            Component amountComp = Component.literal(String.valueOf(mr.amount)).withStyle(ChatFormatting.AQUA);
-            Component itemNameComp = stack.getHoverName().copy().withStyle(format);
+        player.sendSystemMessage(Component.empty().append(getPrefix()).append(
+                Component.translatable("r3ct_daily.message.bonus.claimed_base", bonusDayComp).withStyle(ChatFormatting.GREEN)
+        ));
 
-            QuestManager.giveOrDrop(player, stack);
+        Component amountComp = Component.literal(String.valueOf(rm.amount())).withStyle(ChatFormatting.AQUA);
+        Component itemNameComp = stack.getHoverName().copy().withStyle(format);
 
-            player.sendSystemMessage(Component.empty().append(getPrefix()).append(
-                    Component.translatable("r3ct_daily.message.quests.item_gained", amountComp, itemNameComp).withStyle(ChatFormatting.GREEN)
-            ));
-        }
+        QuestManager.giveOrDropSplit(player, stack, rm.amount());
+
+        player.sendSystemMessage(Component.empty().append(getPrefix()).append(
+                Component.translatable("r3ct_daily.message.quests.item_gained", amountComp, itemNameComp).withStyle(ChatFormatting.GREEN)
+        ));
 
         server.getLevel(Level.OVERWORLD).getDataStorage().computeIfAbsent(ModState.TYPE).setDirty();
 

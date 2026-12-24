@@ -20,6 +20,7 @@ public record OpenQuestsPayload(
         int availableQuestShields,
         List<Boolean> questRewardsClaimed,
         List<Integer> claimedPointRewards,
+        int pointCycle,
         boolean enableQuestRerolling,
         int rerollCostEasy,
         int rerollCostMedium,
@@ -53,6 +54,7 @@ public record OpenQuestsPayload(
                 buf.readInt(),
                 readBoolList(buf),
                 readIntList(buf),
+                buf.readInt(),
                 buf.readBoolean(),
                 buf.readInt(),
                 buf.readInt(),
@@ -108,6 +110,8 @@ public record OpenQuestsPayload(
 
         buf.writeVarInt(claimedPointRewards.size());
         for (int i : claimedPointRewards) buf.writeInt(i);
+
+        buf.writeInt(pointCycle);
 
         buf.writeBoolean(enableQuestRerolling);
         buf.writeInt(rerollCostEasy);

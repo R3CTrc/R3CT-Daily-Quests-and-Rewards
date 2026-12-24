@@ -275,6 +275,7 @@ public class DailyNeoForgeClient {
             data.availableQuestShields = payload.availableQuestShields();
             data.questRewardsClaimed = payload.questRewardsClaimed();
             data.claimedPointRewards = payload.claimedPointRewards();
+            data.pointCycle = payload.pointCycle();
 
             ClientGameEvents.clientQuestData = data;
             Minecraft.getInstance().gui.setScreen(new QuestScreen(data, payload));
@@ -307,6 +308,7 @@ public class DailyNeoForgeClient {
             ClientGameEvents.clientQuestData.availableRewardShields = payload.availableRewardShields();
             ClientGameEvents.clientQuestData.questRewardsClaimed = payload.questRewardsClaimed();
             ClientGameEvents.clientQuestData.claimedPointRewards = payload.claimedPointRewards();
+            ClientGameEvents.clientQuestData.pointCycle = payload.pointCycle();
         }
 
         public static void handleLeaderboardResponse(LeaderboardResponsePayload payload) {

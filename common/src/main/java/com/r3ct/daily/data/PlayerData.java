@@ -39,6 +39,7 @@ public class PlayerData {
     public List<Boolean> questRewardsClaimed = new ArrayList<>(List.of(false, false, false, false, false));
 
     public List<Integer> claimedPointRewards = new ArrayList<>();
+    public int pointCycle = 0;
 
     public List<Integer> claimedBonusRewards = new ArrayList<>();
 
@@ -84,6 +85,7 @@ public class PlayerData {
         nbt.putInt("availableQuestShields", availableQuestShields);
 
         nbt.putInt("totalQuestsCompleted", totalQuestsCompleted);
+        nbt.putInt("pointCycle", pointCycle);
 
         ListTag questsList = new ListTag();
         for (String questId : activeQuests) questsList.add(StringTag.valueOf(questId != null ? questId : ""));
@@ -137,6 +139,7 @@ public class PlayerData {
         data.availableQuestShields = nbt.getInt("availableQuestShields").orElse(0);
 
         data.totalQuestsCompleted = nbt.getInt("totalQuestsCompleted").orElse(0);
+        data.pointCycle = nbt.getInt("pointCycle").orElse(0);
 
         data.lastRewardDate = nbt.getString("lastRewardDate").orElse("");
         data.lastRewardStreakDate = nbt.getString("lastRewardStreakDate").orElse("");

@@ -24,7 +24,7 @@ public class DailyServerConfig {
     private static final File MECHANICS_FILE = CONFIG_DIR.resolve("r3ct_daily_server.json").toFile();
 
     private static final int QUESTS_VERSION = 2;
-    private static final int REWARDS_VERSION = 2;
+    private static final int REWARDS_VERSION = 3;
     private static final int MECHANICS_VERSION = 2;
 
     public static class RewardEntry {
@@ -43,7 +43,7 @@ public class DailyServerConfig {
         }
 
         public String getFormattedColor() {
-            return this.color != null ? this.color.replace('&', '§') : "§b";
+            return (this.color != null && !this.color.isEmpty()) ? this.color.replace('&', '§') : "§b";
         }
     }
 
@@ -82,31 +82,78 @@ public class DailyServerConfig {
 
     public static class MilestoneReward {
         public String item;
-        public int amount;
+        public int minAmount;
+        public int maxAmount;
+        public int chance;
         public String color;
+        public int minCycle;
+        public int maxCycle;
 
-        public MilestoneReward(String itemId, int amount, String colorCode) {
+        public MilestoneReward(String itemId, int minAmount, int maxAmount, int chanceWeight, String colorCode, int minCycle, int maxCycle) {
             this.item = itemId != null ? itemId.toLowerCase(Locale.ROOT) : "minecraft:paper";
-            this.amount = amount;
-            this.color = colorCode;
+            this.minAmount = Math.max(1, minAmount);
+            this.maxAmount = Math.max(this.minAmount, maxAmount);
+            this.chance = Math.max(1, chanceWeight);
+            this.color = (colorCode != null && !colorCode.isEmpty()) ? colorCode : "&b";
+            this.minCycle = Math.max(1, minCycle);
+            this.maxCycle = (maxCycle <= 0) ? -1 : maxCycle;
         }
 
         public String getFormattedColor() {
-            return this.color != null ? this.color.replace('&', '§') : "§b";
+            return (this.color != null && !this.color.isEmpty()) ? this.color.replace('&', '§') : "§b";
+        }
+    }
+
+    public record ResolvedMilestone(String item, int amount, String color) {
+        public String getFormattedColor() {
+            return (this.color != null && !this.color.isEmpty()) ? this.color.replace('&', '§') : "§b";
         }
     }
 
     public static class MilestonesConfig {
-        public MilestoneReward point_50 = new MilestoneReward("minecraft:amethyst_shard", 32, "&d");
-        public MilestoneReward point_100 = new MilestoneReward("minecraft:emerald", 16, "&a");
-        public MilestoneReward point_150 = new MilestoneReward("minecraft:diamond", 8, "&b");
-        public MilestoneReward point_200 = new MilestoneReward("minecraft:netherite_scrap", 4, "&c");
+        public List<MilestoneReward> point_50 = new ArrayList<>(List.of(
+                new MilestoneReward("minecraft:experience_bottle", 16, 16, 100, "&a", 1, -1)
+        ));
+        public List<MilestoneReward> point_100 = new ArrayList<>(List.of(
+                new MilestoneReward("minecraft:ender_pearl", 4, 4, 100, "&3", 1, -1)
+        ));
+        public List<MilestoneReward> point_150 = new ArrayList<>(List.of(
+                new MilestoneReward("minecraft:ominous_trial_key", 1, 1, 100, "&c", 1, -1)
+        ));
+        public List<MilestoneReward> point_200 = new ArrayList<>(List.of(
+                new MilestoneReward("minecraft:totem_of_undying", 1, 1, 100, "&e", 1, -1)
+        ));
+
+        public List<MilestoneReward> getPool(int threshold) {
+            return switch (threshold) {
+                case 50 -> point_50;
+                case 100 -> point_100;
+                case 150 -> point_150;
+                case 200 -> point_200;
+                default -> List.of();
+            };
+        }
     }
 
     public static class BonusesConfig {
-        public MilestoneReward bonus_7 = new MilestoneReward("minecraft:emerald", 32, "&a");
-        public MilestoneReward bonus_14 = new MilestoneReward("minecraft:diamond", 16, "&b");
-        public MilestoneReward bonus_21 = new MilestoneReward("minecraft:netherite_scrap", 4, "&c");
+        public List<MilestoneReward> bonus_7 = new ArrayList<>(List.of(
+                new MilestoneReward("minecraft:emerald_block", 3, 3, 100, "&a", 1, -1)
+        ));
+        public List<MilestoneReward> bonus_14 = new ArrayList<>(List.of(
+                new MilestoneReward("minecraft:diamond_block", 2, 2, 100, "&b", 1, -1)
+        ));
+        public List<MilestoneReward> bonus_21 = new ArrayList<>(List.of(
+                new MilestoneReward("minecraft:netherite_ingot", 1, 1, 100, "&c", 1, -1)
+        ));
+
+        public List<MilestoneReward> getPool(int bonusDay) {
+            return switch (bonusDay) {
+                case 7 -> bonus_7;
+                case 14 -> bonus_14;
+                case 21 -> bonus_21;
+                default -> List.of();
+            };
+        }
     }
 
     public static MechanicsConfig mechanics = new MechanicsConfig();
@@ -201,6 +248,8 @@ public class DailyServerConfig {
         rewardsTier1.clear(); rewardsTier2.clear(); rewardsTier3.clear();
         dailyQuestRewards.clear();
         streakRewardsTier1.clear(); streakRewardsTier2.clear(); streakRewardsTier3.clear();
+        milestones = new MilestonesConfig();
+        bonuses = new BonusesConfig();
 
         if (!REWARDS_FILE.exists()) return;
 
@@ -224,12 +273,12 @@ public class DailyServerConfig {
                 parseSimpleRewards(rootObject.getAsJsonArray("quest_completion"), dailyQuestRewards);
             }
 
-            if (rootObject.has("milestones")) {
-                milestones = GSON.fromJson(rootObject.get("milestones"), MilestonesConfig.class);
+            if (rootObject.has("milestones") && rootObject.get("milestones").isJsonObject()) {
+                parseMilestones(rootObject.getAsJsonObject("milestones"));
             }
 
-            if (rootObject.has("bonuses")) {
-                bonuses = GSON.fromJson(rootObject.get("bonuses"), BonusesConfig.class);
+            if (rootObject.has("bonuses") && rootObject.get("bonuses").isJsonObject()) {
+                parseBonuses(rootObject.getAsJsonObject("bonuses"));
             }
 
         } catch (Exception e) {
@@ -253,6 +302,62 @@ public class DailyServerConfig {
         } catch (Exception e) {
             Constants.LOG.error("Error loading r3ct_daily_quests.json!", e);
         }
+    }
+
+    private static void parseMilestones(JsonObject milestonesObj) {
+        if (milestonesObj == null) return;
+        parseMilestonePool(milestonesObj, "point_50", milestones.point_50);
+        parseMilestonePool(milestonesObj, "point_100", milestones.point_100);
+        parseMilestonePool(milestonesObj, "point_150", milestones.point_150);
+        parseMilestonePool(milestonesObj, "point_200", milestones.point_200);
+    }
+
+    private static void parseBonuses(JsonObject bonusesObj) {
+        if (bonusesObj == null) return;
+        parseMilestonePool(bonusesObj, "bonus_7", bonuses.bonus_7);
+        parseMilestonePool(bonusesObj, "bonus_14", bonuses.bonus_14);
+        parseMilestonePool(bonusesObj, "bonus_21", bonuses.bonus_21);
+    }
+
+    private static void parseMilestonePool(JsonObject parent, String key, List<MilestoneReward> targetList) {
+        if (!parent.has(key) || parent.get(key).isJsonNull()) return;
+
+        List<MilestoneReward> parsed = new ArrayList<>();
+        JsonElement element = parent.get(key);
+
+        if (element.isJsonArray()) {
+            JsonArray array = element.getAsJsonArray();
+            for (int i = 0; i < array.size(); i++) {
+                try {
+                    parsed.add(parseSingleMilestone(array.get(i).getAsJsonObject()));
+                } catch (Exception e) {
+                    Constants.LOG.error("Error loading milestone entry '{}' (index: {}). Skipping. Reason: {}", key, i, e.getMessage());
+                }
+            }
+        } else if (element.isJsonObject()) {
+            try {
+                parsed.add(parseSingleMilestone(element.getAsJsonObject()));
+            } catch (Exception e) {
+                Constants.LOG.error("Error loading single milestone entry '{}'. Skipping. Reason: {}", key, e.getMessage());
+            }
+        }
+
+        if (!parsed.isEmpty()) {
+            targetList.clear();
+            targetList.addAll(parsed);
+        }
+    }
+
+    private static MilestoneReward parseSingleMilestone(JsonObject obj) {
+        String item = getString(obj, "item");
+        int minAmount = obj.has("min_amount") ? obj.get("min_amount").getAsInt()
+                : (obj.has("amount") ? obj.get("amount").getAsInt() : 1);
+        int maxAmount = obj.has("max_amount") ? obj.get("max_amount").getAsInt() : minAmount;
+        int chance = obj.has("chance") ? obj.get("chance").getAsInt() : 100;
+        String color = (obj.has("color") && !obj.get("color").isJsonNull()) ? obj.get("color").getAsString() : "&b";
+        int minCycle = obj.has("min_cycle") ? obj.get("min_cycle").getAsInt() : 1;
+        int maxCycle = obj.has("max_cycle") ? obj.get("max_cycle").getAsInt() : -1;
+        return new MilestoneReward(item, minAmount, maxAmount, chance, color, minCycle, maxCycle);
     }
 
     private static void parseRewards(JsonArray jsonArray, List<List<RewardEntry>> tierList) {
@@ -372,6 +477,8 @@ public class DailyServerConfig {
             JsonObject rewardsRoot = JsonParser.parseString(rewardsJson).getAsJsonObject();
             rewardsTier1.clear(); rewardsTier2.clear(); rewardsTier3.clear(); dailyQuestRewards.clear();
             streakRewardsTier1.clear(); streakRewardsTier2.clear(); streakRewardsTier3.clear();
+            milestones = new MilestonesConfig();
+            bonuses = new BonusesConfig();
 
             if (rewardsRoot.has("days_1_to_4")) parseRewards(rewardsRoot.getAsJsonArray("days_1_to_4"), rewardsTier1);
             if (rewardsRoot.has("days_5_to_6")) parseRewards(rewardsRoot.getAsJsonArray("days_5_to_6"), rewardsTier2);
@@ -382,8 +489,12 @@ public class DailyServerConfig {
             if (rewardsRoot.has("streak_day_7")) parseSimpleRewards(rewardsRoot.getAsJsonArray("streak_day_7"), streakRewardsTier3);
 
             if (rewardsRoot.has("quest_completion")) parseSimpleRewards(rewardsRoot.getAsJsonArray("quest_completion"), dailyQuestRewards);
-            if (rewardsRoot.has("milestones")) milestones = GSON.fromJson(rewardsRoot.get("milestones"), MilestonesConfig.class);
-            if (rewardsRoot.has("bonuses")) bonuses = GSON.fromJson(rewardsRoot.get("bonuses"), BonusesConfig.class);
+            if (rewardsRoot.has("milestones") && rewardsRoot.get("milestones").isJsonObject()) {
+                parseMilestones(rewardsRoot.getAsJsonObject("milestones"));
+            }
+            if (rewardsRoot.has("bonuses") && rewardsRoot.get("bonuses").isJsonObject()) {
+                parseBonuses(rewardsRoot.getAsJsonObject("bonuses"));
+            }
 
             JsonObject serverRoot = JsonParser.parseString(serverJson).getAsJsonObject();
             mechanics = GSON.fromJson(serverRoot, MechanicsConfig.class);

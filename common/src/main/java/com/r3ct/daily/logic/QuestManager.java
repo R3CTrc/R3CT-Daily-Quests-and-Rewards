@@ -420,16 +420,7 @@ public class QuestManager {
             rewardToGive.setCount(amountGiven);
         }
 
-        int maxStack = rewardToGive.getMaxStackSize();
-        int remainingToGive = amountGiven;
-
-        while (remainingToGive > 0) {
-            int currentStackSize = Math.min(remainingToGive, maxStack);
-            ItemStack splitStack = rewardToGive.copy();
-            splitStack.setCount(currentStackSize);
-            giveOrDrop(player, splitStack);
-            remainingToGive -= currentStackSize;
-        }
+        giveOrDropSplit(player, rewardToGive, amountGiven);
 
         Component questNameComp = Component.translatable(q.name).withStyle(ChatFormatting.YELLOW);
         String multiVal = String.valueOf(DailyServerConfig.mechanics.quests.questStreakXpMultiplier).replace(".0", "");
@@ -489,6 +480,7 @@ public class QuestManager {
 
     public static void claimPointReward(ServerPlayer player, int threshold) {
         if (player.connection == null) return;
+        if (threshold != 50 && threshold != 100 && threshold != 150 && threshold != 200) return;
 
         MinecraftServer server = player.level().getServer();
         if (server == null) return;
@@ -501,43 +493,36 @@ public class QuestManager {
 
         playSound(player, SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
 
-        DailyServerConfig.MilestoneReward mr = null;
-        if (threshold == 50) {
-            mr = DailyServerConfig.milestones.point_50;
-        } else if (threshold == 100) {
-            mr = DailyServerConfig.milestones.point_100;
-        } else if (threshold == 150) {
-            mr = DailyServerConfig.milestones.point_150;
-        } else if (threshold == 200) {
+        if (threshold == 200) {
             QuestManager.grantAdvancement(player, "r3ct_daily:quests/points_hunter");
-            mr = DailyServerConfig.milestones.point_200;
         }
 
-        if (mr != null) {
-            ItemStack stack = getMilestoneRewardStack(mr);
-            String colorStr = mr.getFormattedColor();
-            ChatFormatting format = ChatFormatting.getByCode(colorStr.charAt(colorStr.length() - 1));
-            if (format == null) format = ChatFormatting.WHITE;
+        DailyServerConfig.ResolvedMilestone rm = resolvePointMilestone(player.getUUID(), data.pointCycle, threshold);
+        ItemStack stack = createMilestoneRewardStack(rm, server);
 
-            Component itemNameComp = stack.getHoverName().copy().withStyle(format);
-            MutableComponent rewardText = Component.literal("(" + mr.amount + "x ")
-                    .append(itemNameComp)
-                    .append(")")
-                    .withStyle(format);
+        String colorStr = rm.getFormattedColor();
+        ChatFormatting format = ChatFormatting.getByCode(colorStr.charAt(colorStr.length() - 1));
+        if (format == null) format = ChatFormatting.WHITE;
 
-            giveOrDrop(player, stack);
+        Component itemNameComp = stack.getHoverName().copy().withStyle(format);
+        MutableComponent rewardText = Component.literal("(" + rm.amount() + "x ")
+                .append(itemNameComp)
+                .append(")")
+                .withStyle(format);
 
-            Component thresholdComp = Component.literal(String.valueOf(threshold)).withStyle(ChatFormatting.LIGHT_PURPLE);
-            player.sendSystemMessage(Component.empty().append(getPrefix()).append(
-                    Component.translatable("r3ct_daily.message.points.claim", thresholdComp, rewardText).withStyle(ChatFormatting.GREEN)
-            ));
-        }
+        giveOrDropSplit(player, stack, rm.amount());
+
+        Component thresholdComp = Component.literal(String.valueOf(threshold)).withStyle(ChatFormatting.LIGHT_PURPLE);
+        player.sendSystemMessage(Component.empty().append(getPrefix()).append(
+                Component.translatable("r3ct_daily.message.points.claim", thresholdComp, rewardText).withStyle(ChatFormatting.GREEN)
+        ));
 
         if (data.claimedPointRewards.contains(50) && data.claimedPointRewards.contains(100) &&
                 data.claimedPointRewards.contains(150) && data.claimedPointRewards.contains(200)) {
 
             data.totalQuestPoints = Math.max(0, data.totalQuestPoints - 200);
             data.claimedPointRewards.clear();
+            data.pointCycle++;
             player.sendSystemMessage(Component.empty().append(getPrefix()).append(
                     Component.translatable("r3ct_daily.message.points.reset").withStyle(ChatFormatting.GRAY)
             ));
@@ -636,17 +621,147 @@ public class QuestManager {
         }
     }
 
-    public static ItemStack getMilestoneRewardStack(DailyServerConfig.MilestoneReward mr) {
-        String parsedItem = mr.item != null ? mr.item.toLowerCase(Locale.ROOT) : "minecraft:paper";
+    public static void giveOrDropSplit(ServerPlayer player, ItemStack templateStack, int totalAmount) {
+        if (templateStack.isEmpty() || totalAmount <= 0) return;
+        int maxStack = Math.max(1, templateStack.getMaxStackSize());
+        int remaining = totalAmount;
+        while (remaining > 0) {
+            int size = Math.min(remaining, maxStack);
+            ItemStack split = templateStack.copy();
+            split.setCount(size);
+            giveOrDrop(player, split);
+            remaining -= size;
+        }
+    }
+
+    public static DailyServerConfig.ResolvedMilestone resolvePointMilestone(UUID playerUuid, int pointCycle, int threshold) {
+        return resolveMilestone(playerUuid, DailyServerConfig.milestones.getPool(threshold), pointCycle, threshold, false);
+    }
+
+    public static DailyServerConfig.ResolvedMilestone resolveBonusMilestone(UUID playerUuid, int bonusCycle, int bonusDay) {
+        return resolveMilestone(playerUuid, DailyServerConfig.bonuses.getPool(bonusDay), bonusCycle, bonusDay, true);
+    }
+
+    private static DailyServerConfig.ResolvedMilestone resolveMilestone(
+            UUID playerUuid,
+            List<DailyServerConfig.MilestoneReward> pool,
+            int cycleZeroBased,
+            int thresholdId,
+            boolean isBonus
+    ) {
+        if (pool == null || pool.isEmpty()) {
+            return new DailyServerConfig.ResolvedMilestone("minecraft:paper", 1, "&f");
+        }
+
+        String previousItem = null;
+        DailyServerConfig.MilestoneReward chosen = pool.get(0);
+        int chosenAmount = 1;
+
+        int safeCycle = Math.max(0, cycleZeroBased);
+        for (int c = 0; c <= safeCycle; c++) {
+            int displayCycle = c + 1;
+            List<DailyServerConfig.MilestoneReward> eligible = getEligibleMilestones(pool, displayCycle);
+
+            List<DailyServerConfig.MilestoneReward> candidates = eligible;
+            if (previousItem != null && eligible.size() > 1) {
+                final String prev = previousItem;
+                List<DailyServerConfig.MilestoneReward> nonDupes = eligible.stream()
+                        .filter(m -> !m.item.equalsIgnoreCase(prev))
+                        .toList();
+                if (!nonDupes.isEmpty()) {
+                    candidates = nonDupes;
+                }
+            }
+
+            long seed = computeMilestoneSeed(playerUuid, c, thresholdId, isBonus);
+            Random rand = new Random(seed);
+
+            chosen = pickWeightedMilestone(candidates, rand);
+            int min = Math.max(1, chosen.minAmount);
+            int max = Math.max(min, chosen.maxAmount);
+            chosenAmount = min + rand.nextInt(max - min + 1);
+            previousItem = chosen.item;
+        }
+
+        return new DailyServerConfig.ResolvedMilestone(chosen.item, chosenAmount, chosen.color);
+    }
+
+    private static List<DailyServerConfig.MilestoneReward> getEligibleMilestones(List<DailyServerConfig.MilestoneReward> pool, int displayCycle) {
+        List<DailyServerConfig.MilestoneReward> exact = pool.stream()
+                .filter(m -> displayCycle >= m.minCycle && (m.maxCycle == -1 || displayCycle <= m.maxCycle))
+                .toList();
+        if (!exact.isEmpty()) return exact;
+
+        List<DailyServerConfig.MilestoneReward> minOnly = pool.stream()
+                .filter(m -> displayCycle >= m.minCycle)
+                .toList();
+        if (!minOnly.isEmpty()) return minOnly;
+
+        return pool;
+    }
+
+    private static DailyServerConfig.MilestoneReward pickWeightedMilestone(List<DailyServerConfig.MilestoneReward> candidates, Random rand) {
+        int totalWeight = 0;
+        for (DailyServerConfig.MilestoneReward entry : candidates) {
+            totalWeight += Math.max(1, entry.chance);
+        }
+        if (totalWeight <= 0) return candidates.get(rand.nextInt(candidates.size()));
+
+        int roll = rand.nextInt(totalWeight);
+        int cursor = 0;
+        for (DailyServerConfig.MilestoneReward entry : candidates) {
+            cursor += Math.max(1, entry.chance);
+            if (roll < cursor) return entry;
+        }
+        return candidates.get(0);
+    }
+
+    private static long computeMilestoneSeed(UUID playerUuid, int cycle, int thresholdId, boolean isBonus) {
+        long mostSig = playerUuid != null ? playerUuid.getMostSignificantBits() : 0L;
+        long leastSig = playerUuid != null ? playerUuid.getLeastSignificantBits() : 0L;
+        long salt = ((long) cycle * 0x9E3779B97F4A7C15L)
+                ^ ((long) thresholdId * 0xBF58476D1CE4E5B9L)
+                ^ (isBonus ? 0x94D049BB133111EBL : 0x517CC1B727220A95L);
+        long seed = mostSig ^ leastSig ^ salt;
+        seed = (seed ^ (seed >>> 30)) * 0xBF58476D1CE4E5B9L;
+        seed = (seed ^ (seed >>> 27)) * 0x94D049BB133111EBL;
+        return seed ^ (seed >>> 31);
+    }
+
+    public static ItemStack getMilestoneDisplayStack(DailyServerConfig.ResolvedMilestone rm) {
+        String parsedItem = rm.item() != null ? rm.item().toLowerCase(Locale.ROOT) : "minecraft:paper";
+
+        if (parsedItem.startsWith("r3ct_daily:")) {
+            ItemStack specialStack = new ItemStack(Items.NETHER_STAR, Math.min(rm.amount(), 64));
+            specialStack.set(DataComponents.CUSTOM_NAME, Component.translatable("r3ct_daily.item.special_reward"));
+            return specialStack;
+        }
+
         var itemOpt = BuiltInRegistries.ITEM.getOptional(Identifier.parse(parsedItem));
         Item item = itemOpt.orElse(Items.PAPER);
 
-        ItemStack stack = new ItemStack(item, mr.amount);
+        ItemStack stack = new ItemStack(item);
+        stack.setCount(Math.min(rm.amount(), stack.getMaxStackSize()));
 
         if (itemOpt.isEmpty()) {
             stack.set(DataComponents.CUSTOM_NAME, Component.literal("Report this to admin!"));
         }
+        return stack;
+    }
 
+    public static ItemStack createMilestoneRewardStack(DailyServerConfig.ResolvedMilestone rm, MinecraftServer server) {
+        String parsedItem = rm.item() != null ? rm.item().toLowerCase(Locale.ROOT) : "minecraft:paper";
+        if (parsedItem.startsWith("r3ct_daily:")) {
+            return RewardManager.getCustomReward(parsedItem, 1, server);
+        }
+
+        var itemOpt = BuiltInRegistries.ITEM.getOptional(Identifier.parse(parsedItem));
+        Item item = itemOpt.orElse(Items.PAPER);
+
+        ItemStack stack = new ItemStack(item, 1);
+        if (itemOpt.isEmpty()) {
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal("Report this to admin!"));
+        }
         return stack;
     }
 
@@ -916,7 +1031,7 @@ public class QuestManager {
                 data.questStreak, data.totalQuestPoints, data.dailyQuestsCompletedToday,
                 data.activeQuests, data.questProgress, data.rewardStreak,
                 data.perfectDaysCount, data.availableQuestShields, data.availableRewardShields,
-                data.questRewardsClaimed, data.claimedPointRewards
+                data.questRewardsClaimed, data.claimedPointRewards, data.pointCycle
         ));
     }
 }

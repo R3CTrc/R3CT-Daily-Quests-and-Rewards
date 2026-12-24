@@ -195,7 +195,7 @@ public class DailyFabric implements ModInitializer {
 					data.questStreak, data.totalQuestPoints, data.dailyQuestsCompletedToday,
 					data.activeQuests, data.questProgress, data.rewardStreak,
 					data.perfectDaysCount, data.availableQuestShields, data.availableRewardShields,
-					data.questRewardsClaimed, data.claimedPointRewards
+					data.questRewardsClaimed, data.claimedPointRewards, data.pointCycle
 			));
 
 			server.execute(() -> {

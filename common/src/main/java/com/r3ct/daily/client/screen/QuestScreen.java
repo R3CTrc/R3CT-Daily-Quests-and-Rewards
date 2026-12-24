@@ -31,6 +31,7 @@ import org.lwjgl.sdl.SDLMouse;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class QuestScreen extends Screen {
     private final PlayerData data;
@@ -50,6 +51,12 @@ public class QuestScreen extends Screen {
         super(Component.translatable("r3ct_daily.quests.title"));
         this.data = data;
         this.payload = payload;
+    }
+
+    private UUID getPlayerUuid() {
+        return (this.minecraft != null && this.minecraft.player != null)
+                ? this.minecraft.player.getUUID()
+                : new UUID(0L, 0L);
     }
 
     private int getCardLeft(int leftPos, int index) {
@@ -298,24 +305,19 @@ public class QuestScreen extends Screen {
 
         int[] thresholds = {50, 100, 150, 200};
         String rewLabel = Component.translatable("r3ct_daily.quests.tooltip.reward").getString();
-
-        DailyServerConfig.MilestoneReward[] milestoneRewards = {
-                DailyServerConfig.milestones.point_50,
-                DailyServerConfig.milestones.point_100,
-                DailyServerConfig.milestones.point_150,
-                DailyServerConfig.milestones.point_200
-        };
+        UUID playerUuid = getPlayerUuid();
 
         String[] tooltips = new String[4];
         String[] rewards = new String[4];
 
         for (int i = 0; i < 4; i++) {
-            String color = milestoneRewards[i].getFormattedColor();
+            DailyServerConfig.ResolvedMilestone rm = QuestManager.resolvePointMilestone(playerUuid, data.pointCycle, thresholds[i]);
+            String color = rm.getFormattedColor();
 
             tooltips[i] = color + "§l" + Component.translatable("r3ct_daily.quests.tooltip.points.threshold", thresholds[i]).getString();
 
-            ItemStack stack = QuestManager.getMilestoneRewardStack(milestoneRewards[i]);
-            rewards[i] = "§f" + rewLabel + " " + color + milestoneRewards[i].amount + "x " + stack.getHoverName().getString();
+            ItemStack stack = QuestManager.getMilestoneDisplayStack(rm);
+            rewards[i] = "§f" + rewLabel + " " + color + rm.amount() + "x " + stack.getHoverName().getString();
         }
 
         for (int i = 0; i < 4; i++) {
@@ -570,16 +572,13 @@ public class QuestScreen extends Screen {
 
     private void renderPointMilestones(GuiGraphicsExtractor g, int x, int y, int bWidth, int mouseX, int mouseY) {
         int[] thresholds = {50, 100, 150, 200};
-        DailyServerConfig.MilestoneReward[] rewards = {
-                DailyServerConfig.milestones.point_50,
-                DailyServerConfig.milestones.point_100,
-                DailyServerConfig.milestones.point_150,
-                DailyServerConfig.milestones.point_200
-        };
+        UUID playerUuid = getPlayerUuid();
 
+        DailyServerConfig.ResolvedMilestone[] resolved = new DailyServerConfig.ResolvedMilestone[4];
         ItemStack[] icons = new ItemStack[4];
         for (int i = 0; i < 4; i++) {
-            icons[i] = QuestManager.getMilestoneRewardStack(rewards[i]);
+            resolved[i] = QuestManager.resolvePointMilestone(playerUuid, data.pointCycle, thresholds[i]);
+            icons[i] = QuestManager.getMilestoneDisplayStack(resolved[i]);
         }
 
         long time = System.currentTimeMillis();
@@ -605,7 +604,7 @@ public class QuestScreen extends Screen {
                 g.fill(boxLeft, startY - 3, boxRight, startY + 19, 0x22000000);
             }
 
-            drawStackedItemPile(g, icons[i], mX, startY, rewards[i].amount);
+            drawStackedItemPile(g, icons[i], mX, startY, resolved[i].amount());
 
             if (claimed) {
                 g.pose().pushMatrix();
@@ -885,20 +884,16 @@ public class QuestScreen extends Screen {
         tooltip.add(ClientTooltipComponent.create(Component.literal("§d§l" + Component.translatable("r3ct_daily.quests.tooltip.lifetime.title").getString()).getVisualOrderText()));
         tooltip.add(ClientTooltipComponent.create(Component.literal("§8----------------").getVisualOrderText()));
 
-        DailyServerConfig.MilestoneReward[] milestoneRewards = {
-                DailyServerConfig.milestones.point_50,
-                DailyServerConfig.milestones.point_100,
-                DailyServerConfig.milestones.point_150,
-                DailyServerConfig.milestones.point_200
-        };
         int[] thresholds = {50, 100, 150, 200};
+        UUID playerUuid = getPlayerUuid();
 
         for (int i = 0; i < 4; i++) {
-            ItemStack stack = QuestManager.getMilestoneRewardStack(milestoneRewards[i]);
-            String label = milestoneRewards[i].amount + "x " + stack.getHoverName().getString();
+            DailyServerConfig.ResolvedMilestone rm = QuestManager.resolvePointMilestone(playerUuid, data.pointCycle, thresholds[i]);
+            ItemStack stack = QuestManager.getMilestoneDisplayStack(rm);
+            String label = rm.amount() + "x " + stack.getHoverName().getString();
 
             tooltip.add(ClientTooltipComponent.create(
-                    getLifetimeTooltipLine(data.totalQuestPoints, thresholds[i], label, milestoneRewards[i].getFormattedColor()).getVisualOrderText()
+                    getLifetimeTooltipLine(data.totalQuestPoints, thresholds[i], label, rm.getFormattedColor()).getVisualOrderText()
             ));
         }
 

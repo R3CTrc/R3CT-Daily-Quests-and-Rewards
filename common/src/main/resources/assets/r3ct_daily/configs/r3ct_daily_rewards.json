@@ -1,6 +1,6 @@
 {
   "_comment_version": "Do not change the version number! It is used for automatic config updates.",
-  "version": 2,
+  "version": 3,
 
   "_comment_INFO_1": "=========================================================================",
   "_comment_INFO_2": " CHANCES: The 'chance' field works proportionally. For the best experience,",
@@ -11,8 +11,9 @@
 
   "_comment_INFO_7": "=========================================================================",
   "_comment_INFO_8": " COLORS: You can use standard Minecraft color codes with the '&' symbol.",
-  "_comment_INFO_9": "=========================================================================",
-
+  "_comment_INFO_9": " CYCLES: 'min_cycle' (starts at 1) sets when an item enters the pool.",
+  "_comment_INFO_10": "         'max_cycle' sets when it leaves the pool (-1 = never expires).",
+  "_comment_INFO_11": "=========================================================================",
 
   "_comment_days_1_to_4": "Rewards given for logging in on days 1, 2, 3, and 4.",
   "days_1_to_4": [
@@ -101,18 +102,70 @@
     { "item": "minecraft:diamond", "min_amount": 2, "max_amount": 4, "chance": 9, "color": "&b" }
   ],
 
-  "_comment_milestones": "Rewards for reaching specific Total Points thresholds.",
+  "_comment_milestones": "Dynamic reward pools for reaching specific Total Points thresholds (rerolled every cycle).",
   "milestones": {
-    "point_50":  { "item": "minecraft:experience_bottle", "amount": 16, "color": "&a" },
-    "point_100": { "item": "minecraft:ender_pearl", "amount": 4, "color": "&3" },
-    "point_150": { "item": "minecraft:ominous_trial_key", "amount": 1, "color": "&c" },
-    "point_200": { "item": "minecraft:totem_of_undying", "amount": 1, "color": "&e" }
+    "point_50": [
+      { "item": "minecraft:experience_bottle", "min_amount": 12, "max_amount": 20, "chance": 35, "color": "&a", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:golden_carrot", "min_amount": 12, "max_amount": 20, "chance": 30, "color": "&6", "min_cycle": 1, "max_cycle": 3 },
+      { "item": "minecraft:emerald", "min_amount": 12, "max_amount": 20, "chance": 35, "color": "&a", "min_cycle": 2, "max_cycle": 4 },
+      { "item": "minecraft:golden_apple", "min_amount": 2, "max_amount": 4, "chance": 35, "color": "&6", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:experience_bottle", "min_amount": 24, "max_amount": 36, "chance": 35, "color": "&a", "min_cycle": 3, "max_cycle": -1 }
+    ],
+    "point_100": [
+      { "item": "minecraft:ender_pearl", "min_amount": 4, "max_amount": 8, "chance": 35, "color": "&3", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:trial_key", "min_amount": 1, "max_amount": 2, "chance": 30, "color": "&6", "min_cycle": 1, "max_cycle": 3 },
+      { "item": "minecraft:diamond", "min_amount": 6, "max_amount": 10, "chance": 35, "color": "&b", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:golden_apple", "min_amount": 4, "max_amount": 6, "chance": 30, "color": "&6", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:ender_pearl", "min_amount": 8, "max_amount": 16, "chance": 30, "color": "&3", "min_cycle": 3, "max_cycle": -1 },
+      { "item": "minecraft:shulker_shell", "min_amount": 2, "max_amount": 4, "chance": 35, "color": "&d", "min_cycle": 3, "max_cycle": -1 }
+    ],
+    "point_150": [
+      { "item": "minecraft:ominous_trial_key", "min_amount": 1, "max_amount": 1, "chance": 35, "color": "&c", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:diamond", "min_amount": 8, "max_amount": 14, "chance": 35, "color": "&b", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:echo_shard", "min_amount": 1, "max_amount": 2, "chance": 30, "color": "&3", "min_cycle": 1, "max_cycle": 3 },
+      { "item": "minecraft:emerald_block", "min_amount": 4, "max_amount": 6, "chance": 30, "color": "&a", "min_cycle": 2, "max_cycle": 4 },
+      { "item": "minecraft:ominous_trial_key", "min_amount": 1, "max_amount": 2, "chance": 35, "color": "&c", "min_cycle": 3, "max_cycle": -1 }
+    ],
+    "point_200": [
+      { "item": "minecraft:totem_of_undying", "min_amount": 1, "max_amount": 1, "chance": 40, "color": "&e", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:diamond_block", "min_amount": 2, "max_amount": 3, "chance": 35, "color": "&b", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:netherite_scrap", "min_amount": 2, "max_amount": 4, "chance": 25, "color": "&8", "min_cycle": 1, "max_cycle": 3 },
+      { "item": "minecraft:netherite_ingot", "min_amount": 1, "max_amount": 1, "chance": 35, "color": "&c", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:enchanted_golden_apple", "min_amount": 1, "max_amount": 2, "chance": 30, "color": "&d", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:totem_of_undying", "min_amount": 1, "max_amount": 2, "chance": 25, "color": "&e", "min_cycle": 3, "max_cycle": -1 },
+      { "item": "minecraft:netherite_upgrade_smithing_template", "min_amount": 1, "max_amount": 1, "chance": 25, "color": "&5", "min_cycle": 3, "max_cycle": -1 },
+      { "item": "minecraft:heavy_core", "min_amount": 1, "max_amount": 1, "chance": 15, "color": "&b", "min_cycle": 4, "max_cycle": -1 }
+    ]
   },
 
-  "_comment_bonuses": "Guaranteed bonus rewards for reaching specific Total Login Days.",
+  "_comment_bonuses": "Dynamic bonus reward pools for reaching specific Total Login Days (rerolled every 21-day cycle).",
   "bonuses": {
-    "bonus_7":   { "item": "minecraft:emerald_block", "amount": 3, "color": "&a" },
-    "bonus_14":  { "item": "minecraft:diamond_block", "amount": 2, "color": "&b" },
-    "bonus_21":  { "item": "minecraft:netherite_ingot", "amount": 1, "color": "&c" }
+    "bonus_7": [
+      { "item": "minecraft:emerald_block", "min_amount": 2, "max_amount": 4, "chance": 40, "color": "&a", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:gold_block", "min_amount": 2, "max_amount": 4, "chance": 30, "color": "&e", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:iron_block", "min_amount": 4, "max_amount": 6, "chance": 30, "color": "&f", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:diamond", "min_amount": 8, "max_amount": 14, "chance": 35, "color": "&b", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:golden_apple", "min_amount": 4, "max_amount": 6, "chance": 30, "color": "&6", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:emerald_block", "min_amount": 4, "max_amount": 6, "chance": 35, "color": "&a", "min_cycle": 3, "max_cycle": -1 },
+      { "item": "minecraft:trial_key", "min_amount": 2, "max_amount": 3, "chance": 25, "color": "&6", "min_cycle": 3, "max_cycle": -1 }
+    ],
+    "bonus_14": [
+      { "item": "minecraft:diamond_block", "min_amount": 1, "max_amount": 2, "chance": 40, "color": "&b", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:netherite_scrap", "min_amount": 2, "max_amount": 3, "chance": 30, "color": "&8", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:ominous_trial_key", "min_amount": 1, "max_amount": 2, "chance": 30, "color": "&c", "min_cycle": 1, "max_cycle": 3 },
+      { "item": "minecraft:totem_of_undying", "min_amount": 1, "max_amount": 1, "chance": 35, "color": "&e", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:enchanted_golden_apple", "min_amount": 1, "max_amount": 1, "chance": 30, "color": "&d", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:diamond_block", "min_amount": 2, "max_amount": 4, "chance": 35, "color": "&b", "min_cycle": 3, "max_cycle": -1 },
+      { "item": "minecraft:netherite_scrap", "min_amount": 3, "max_amount": 4, "chance": 30, "color": "&8", "min_cycle": 3, "max_cycle": -1 }
+    ],
+    "bonus_21": [
+      { "item": "minecraft:netherite_ingot", "min_amount": 1, "max_amount": 1, "chance": 45, "color": "&c", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:diamond_block", "min_amount": 3, "max_amount": 4, "chance": 30, "color": "&b", "min_cycle": 1, "max_cycle": 2 },
+      { "item": "minecraft:enchanted_golden_apple", "min_amount": 1, "max_amount": 2, "chance": 25, "color": "&d", "min_cycle": 1, "max_cycle": -1 },
+      { "item": "minecraft:netherite_upgrade_smithing_template", "min_amount": 1, "max_amount": 2, "chance": 30, "color": "&5", "min_cycle": 2, "max_cycle": -1 },
+      { "item": "minecraft:netherite_ingot", "min_amount": 1, "max_amount": 2, "chance": 35, "color": "&c", "min_cycle": 3, "max_cycle": -1 },
+      { "item": "minecraft:nether_star", "min_amount": 1, "max_amount": 1, "chance": 25, "color": "&f", "min_cycle": 3, "max_cycle": -1 },
+      { "item": "minecraft:heavy_core", "min_amount": 1, "max_amount": 1, "chance": 15, "color": "&b", "min_cycle": 4, "max_cycle": -1 }
+    ]
   }
 }

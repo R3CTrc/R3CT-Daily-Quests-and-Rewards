@@ -46,7 +46,7 @@ public class DailyCommands {
                 data.questStreak, data.totalQuestPoints, data.dailyQuestsCompletedToday,
                 data.activeQuests, data.questProgress, data.rewardStreak,
                 data.perfectDaysCount, data.availableQuestShields, data.availableRewardShields,
-                data.questRewardsClaimed, data.claimedPointRewards
+                data.questRewardsClaimed, data.claimedPointRewards, data.pointCycle
         ));
     }
 
@@ -70,7 +70,7 @@ public class DailyCommands {
                             data.questStreak, data.totalQuestPoints, data.dailyQuestsCompletedToday,
                             data.activeQuests, data.questProgress, data.rewardStreak,
                             data.perfectDaysCount, data.availableQuestShields,
-                            data.questRewardsClaimed, data.claimedPointRewards,
+                            data.questRewardsClaimed, data.claimedPointRewards, data.pointCycle,
                             DailyServerConfig.mechanics.quests.enableQuestRerolling,
                             DailyServerConfig.mechanics.quests.rerollCostEasy,
                             DailyServerConfig.mechanics.quests.rerollCostMedium,

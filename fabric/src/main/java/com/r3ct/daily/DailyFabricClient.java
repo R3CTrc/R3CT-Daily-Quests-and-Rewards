@@ -121,6 +121,7 @@ public class DailyFabricClient implements ClientModInitializer {
 
 				data.questRewardsClaimed = payload.questRewardsClaimed();
 				data.claimedPointRewards = payload.claimedPointRewards();
+				data.pointCycle = payload.pointCycle();
 
 				clientQuestData = data;
 				context.client().gui.setScreen(new QuestScreen(data, payload));
@@ -158,6 +159,7 @@ public class DailyFabricClient implements ClientModInitializer {
 
 				clientQuestData.questRewardsClaimed = payload.questRewardsClaimed();
 				clientQuestData.claimedPointRewards = payload.claimedPointRewards();
+				clientQuestData.pointCycle = payload.pointCycle();
 			});
 		});
 
